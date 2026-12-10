@@ -91,6 +91,7 @@ button{cursor:pointer}
 .fitlab{font-size:12px;color:var(--mute);margin-bottom:3px}
 .nofit{font-size:13px;color:var(--mute)}
 .note{font-size:13px;color:var(--sub);margin:0}
+.dates{font-size:12px;color:var(--mute);margin:0}
 .go{margin-top:auto;min-height:44px;border-radius:10px;background:var(--ink);color:var(--card);font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .go:hover{background:var(--pri)}
 .empty{grid-column:1/-1;text-align:center;padding:56px 16px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:16px}
@@ -139,7 +140,8 @@ button{cursor:pointer}
   <div class="tools">
     <label class="sr" for="q">검색</label><input type="search" id="q" placeholder="기업명·공고 제목 검색">
     <label class="sr" for="so">정렬</label>
-    <select id="so"><option value="fit">적합도 높은 순</option><option value="due">마감 임박 순</option><option value="new">최근 수집 순</option></select>
+    <select id="so"><option value="fit">적합도 높은 순</option><option value="due">마감 임박 순</option><option value="posted">최근 게시 순</option><option value="new">최근 수집 순</option></select>
+    <label class="sr" for="mo">게시 시기</label><select id="mo"><option value="">게시 시기 전체</option></select>
     <div class="chips" id="cats" role="group" aria-label="직무"></div>
   </div>
   <p class="cnt" id="cnt"></p>
@@ -199,6 +201,7 @@ function fit(j){
   if(P.kw?.length){const txt=(j.title+" "+j.note+" "+j.category+" "+j.type).toLowerCase();const hit=P.kw.filter(k=>txt.includes(k.toLowerCase()));hit.length?add(W.kw,"y","#"+hit[0]):add(0,"n","키워드")}else s+=W.kw;
   return{v:Math.round(s),r};
 }
+const short=s=>{const d=pd(s);return d?`${d.getMonth()+1}/${d.getDate()}`:""};
 const fitColor=v=>v>=80?"var(--ok)":v>=60?"var(--pri)":v>=40?"var(--warn)":"var(--mute)";
 
 /* 데이터 */
@@ -214,8 +217,8 @@ const getText=u=>fetch(u,{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.
 /* 화면 */
 const isOpen=j=>{const n=left(j.deadline);return n===null||n>=0};
 const isSoon=j=>{const n=left(j.deadline);return n!==null&&n>=0&&n<=7};
-const TABS=[["all","전체 공고"],["star","★ 저장한 공고"],["soon","마감 임박"],["fit","나와 잘 맞는 공고"],["closed","마감된 공고"]];
-const inTab=(j,t)=>t==="all"?isOpen(j):t==="star"?stars.has(j.id):t==="soon"?isSoon(j):t==="fit"?isOpen(j)&&(fit(j)?.v??0)>=70:!isOpen(j);
+const TABS=[["all","모집 중"],["star","★ 저장한 공고"],["soon","마감 임박"],["fit","나와 잘 맞는 공고"],["archive","전체 기록 (마감 포함)"],["closed","마감된 공고"]];
+const inTab=(j,t)=>t==="all"?isOpen(j):t==="star"?stars.has(j.id):t==="soon"?isSoon(j):t==="fit"?isOpen(j)&&(fit(j)?.v??0)>=70:t==="archive"?true:!isOpen(j);
 function render(){
   const T=ymd(today()),open=JOBS.filter(isOpen),fits=hasP()?open.filter(j=>fit(j).v>=70).length:null;
   $("#hi").textContent=hasP()?`오늘 나와 잘 맞는 공고가 ${fits}개 있어요`:"서울·경기 HR 공고를 매일 아침 모아 드려요";
@@ -224,11 +227,11 @@ function render(){
   $("#nudge").hidden=hasP();
   $("#tabs").innerHTML=TABS.map(t=>`<button type="button" class="tab" role="tab" data-tab="${t[0]}" aria-selected="${tab===t[0]}">${t[1]}<em>${JOBS.filter(j=>inTab(j,t[0])).length}</em></button>`).join("");
   $("#cats").innerHTML=["",...CATS].map(c=>`<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${cat===c}">${c||"전체 직무"}</button>`).join("");
-  const q=$("#q").value.trim().toLowerCase(),so=$("#so").value;
+  const q=$("#q").value.trim().toLowerCase(),so=$("#so").value,mo=$("#mo").value;
   const dk=j=>{const n=left(j.deadline);return n===null?5e4:n<0?9e4-n:n};
-  const L=JOBS.filter(j=>inTab(j,tab)&&(!cat||j.category===cat)&&(!q||(j.company+" "+j.title).toLowerCase().includes(q)))
+  const L=JOBS.filter(j=>inTab(j,tab)&&(!cat||j.category===cat)&&(!mo||(j.posted||"").startsWith(mo))&&(!q||(j.company+" "+j.title).toLowerCase().includes(q)))
     .map(j=>({j,f:fit(j)}))
-    .sort((a,b)=>so==="fit"&&hasP()?(b.f.v-a.f.v)||dk(a.j)-dk(b.j):so==="new"?(b.j.added||"").localeCompare(a.j.added||"")||dk(a.j)-dk(b.j):dk(a.j)-dk(b.j));
+    .sort((a,b)=>so==="posted"?(b.j.posted||"").localeCompare(a.j.posted||"")||dk(a.j)-dk(b.j):so==="fit"&&hasP()?(b.f.v-a.f.v)||dk(a.j)-dk(b.j):so==="new"?(b.j.added||"").localeCompare(a.j.added||"")||dk(a.j)-dk(b.j):dk(a.j)-dk(b.j));
   $("#cnt").textContent=`${L.length}개 공고`+(so==="fit"&&!hasP()?" · 적합도 정렬은 내 정보를 입력하면 적용돼요":"");
   $("#grid").innerHTML=L.length?L.map(({j,f})=>card(j,f,T)).join(""):empty();
 }
@@ -251,6 +254,7 @@ function card(j,f,T){
   <div class="meta"><span class="dd ${ddCls}">${dd}</span><span class="when">${when}</span></div>
   ${fitHtml}
   ${j.note?`<p class="note">${esc(j.note)}</p>`:""}
+  <p class="dates">${j.posted?`게시 ${short(j.posted)} · `:"게시일 미확인 · "}수집 ${short(j.added)}</p>
   ${u?`<a class="go" href="${esc(u)}" target="_blank" rel="noopener noreferrer">원본 공고 보기 ↗</a>`:""}
   </article>`;
 }
@@ -263,7 +267,7 @@ document.addEventListener("click",e=>{
   const c=e.target.closest("[data-cat]");if(c){cat=c.dataset.cat;render();return}
   if(e.target.closest("[data-open-pf]"))openPf();
 });
-["#q","#so"].forEach(s=>$(s).addEventListener("input",render));
+["#q","#so","#mo"].forEach(s=>$(s).addEventListener("input",render));
 
 /* 내 정보 패널 */
 const groups={cats:CATS,types:TYPES,regions:REGIONS};let draft={};
@@ -286,11 +290,13 @@ function load(){
   $("#rf").disabled=true;$("#rf").textContent="↻ 불러오는 중";
   Promise.all([getText(gviz("공고")),getText(gviz("수집기록")).catch(()=>"")]).then(([a,b])=>{
     if(/^\s*</.test(a))throw 0;
-    JOBS=objs(a,{id:"ID",company:"기업명",title:"직무명",category:"직무분류",type:"고용형태",location:"근무지",career:"경력",deadline:"마감일",url:"공고링크",source:"출처",added:"수집일",note:"비고"})
-      .filter(j=>j.company&&j.title).map(j=>({...j,id:j.id||j.company+"|"+j.title,deadline:normD(j.deadline),added:normD(j.added)}));
+    JOBS=objs(a,{id:"ID",company:"기업명",title:"직무명",category:"직무분류",type:"고용형태",location:"근무지",career:"경력",deadline:"마감일",url:"공고링크",source:"출처",added:"수집일",note:"비고",posted:"게시일"})
+      .filter(j=>j.company&&j.title).map(j=>({...j,id:j.id||j.company+"|"+j.title,deadline:normD(j.deadline),added:normD(j.added),posted:normD(j.posted)}));
     RUNS=/^\s*</.test(b)?[]:objs(b,{date:"실행일"}).map(r=>normD(r.date)).filter(Boolean);
     const L=[...RUNS,...JOBS.map(j=>j.added)].filter(Boolean).sort().pop(),u=pd(L);
     $("#upd").textContent=u?`${u.getMonth()+1}/${u.getDate()}(${WD[u.getDay()]}) 업데이트`:"";
+    const ms=[...new Set(JOBS.map(j=>(j.posted||"").slice(0,7)).filter(Boolean))].sort().reverse(),cur=$("#mo").value;
+    $("#mo").innerHTML='<option value="">게시 시기 전체</option>'+ms.map(m=>`<option value="${m}">${+m.slice(0,4)}년 ${+m.slice(5)}월 게시</option>`).join("");$("#mo").value=cur;
     if(!hasP()&&$("#so").value==="fit")$("#so").value="due";
     render()}).catch(()=>{$("#grid").innerHTML='<div class="empty"><b>공고를 불러오지 못했어요</b>잠시 후 ‘새로고침’을 눌러 주세요.</div>'})
     .finally(()=>{$("#rf").disabled=false;$("#rf").textContent="↻ 새로고침"});
