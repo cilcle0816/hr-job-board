@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HR Career Finder · 매일 업데이트 HR 채용공고</title>
+<meta name="claude:search" content="매일 아침 자동으로 수집되는 수도권 HR 채용공고 모음 대시보드. 왼쪽 사이드바에서 직무·고용형태·지역별 건수를 보고, 기간 필터와 검색으로 공고 표를 좁힌 뒤 제목을 눌러 원본 공고로 이동한다. 흰 바탕의 관리자 화면형 채용 뉴스 보드로, 오늘 업데이트 배지와 마감 D-day, 일별 수집 기록과 프로젝트 소개가 있다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/* VOICE: 업무용 관리자 화면처럼 담백하고 빠르게 훑히는 채용 모음
+   IDEA: 사내 인트라넷의 게시판 목록 — 왼쪽 분류, 오른쪽 날짜순 표
+   PICTURE: 첫 화면의 대부분을 차지하는 공고 표, 행마다 오늘업뎃·직무 태그·D-day
+   COLOUR and TYPE: 흰 바탕, 연회색 선, 진한 남색 포인트, 직무별 파스텔 태그 / Pretendard
+   LAYOUT: 상단 바 → 좌측 사이드바 + 우측(검색·필터 → 표) → 하단 수집 기록·소개 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16181d);--side:light-dark(#fafbfc,#1b1e24);--ink:light-dark(#1f2430,#e7e9ee);--mute:light-dark(#7b8291,#9aa1ae);--line:light-dark(#eceef2,#2b2f38);--pri:light-dark(#3355e0,#8ea6ff);--pri-bg:light-dark(#edf1ff,#232c4a);--hot:light-dark(#e03e3e,#ff8a8a);--hot-bg:light-dark(#fff0f0,#3d2224)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(2vw,14px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-size:clamp(18px,2.4vw,22px);font-weight:800;color:var(--pri);margin:0}
+.brand i,.upd i{width:7px;height:7px;border-radius:50%;background:#2fb67c;display:inline-block}
+.tr{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--mute)}
+.upd{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rf{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px;color:var(--ink)}
+.rf:hover{border-color:var(--pri);color:var(--pri)}
+</style>
+<header class="top">
+  <h1 class="brand"><i aria-hidden="true"></i>HR 채용공고 모음</h1>
+  <div class="tr"><span class="upd" id="upd"><i aria-hidden="true"></i>불러오는 중</span><button class="rf" id="rf" type="button">↻ 새로고침</button></div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:calc(100vh - 63px)}
+.side{background:var(--side);border-right:1px solid var(--line);padding:14px 10px 24px;position:sticky;top:63px;align-self:start;max-height:calc(100vh - 63px);overflow:auto}
+.grp{font-size:12px;color:var(--mute);margin:16px 10px 6px}
+.it{width:100%;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;font-size:15px}
+.it:hover{background:light-dark(#f0f2f6,#242832)}
+.it[aria-pressed=true]{background:var(--pri-bg);color:var(--pri);font-weight:700}
+.it .d{width:7px;height:7px;border-radius:50%;flex:none}
+.it span{flex:1}
+.it b{font-weight:500;font-size:12px;color:var(--mute);background:light-dark(#eef0f4,#2a2e37);border-radius:10px;padding:1px 8px}
+@media(max-width:900px){
+ .wrap{grid-template-columns:1fr}
+ .side{position:static;max-height:none;display:flex;gap:6px;overflow-x:auto;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line);scroll-snap-type:x proximity}
+ .grp{display:none}
+ .it{flex:none;width:auto;border:1px solid var(--line);border-radius:18px;min-height:36px;scroll-snap-align:start;background:var(--bg)}
+}
+</style>
+<div class="wrap">
+<nav class="side" id="side" aria-label="분류"></nav>
+
+<style>
+.main{padding:16px max(2vw,14px) 40px}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.bar input{flex:1;min-height:44px;padding:0 14px 0 38px;border:1px solid var(--line);border-radius:10px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238a90a0' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l4 4'/%3E%3C/svg%3E") 13px 50% no-repeat;font-size:16px}
+.tot{font-size:14px;color:var(--mute);white-space:nowrap}.tot b{color:var(--pri);font-size:17px}
+.flt{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lab{font-size:13px;color:var(--mute);margin-right:4px}
+.pill{min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
+.pill[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:light-dark(#fff,#16181d);font-weight:700}
+.dates{display:none;gap:6px;align-items:center;font-size:14px}.dates.on{display:inline-flex}
+.dates input{min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);font-size:14px}
+</style>
+<main class="main">
+  <div class="bar"><label class="sr" for="q">공고 검색</label><input type="search" id="q" placeholder="기업명이나 공고 제목으로 검색…"><span class="tot"><b id="n">0</b>건</span></div>
+  <div class="flt">
+    <div class="row" id="per" role="group" aria-label="수집 기간"><span class="lab">기간</span></div>
+    <span class="dates" id="dates"><label class="sr" for="d1">시작일</label><input type="date" id="d1"> ~ <label class="sr" for="d2">종료일</label><input type="date" id="d2"></span>
+    <div class="row" id="srt" role="group" aria-label="정렬"><span class="lab">정렬</span></div>
+  </div>
+
+<style>
+.tbl{border-top:1px solid var(--line)}
+.th,.tr2{display:grid;grid-template-columns:96px 74px 104px minmax(110px,170px) minmax(0,1fr) 70px 64px;gap:10px;align-items:center;padding:0 10px}
+.th{font-size:13px;color:var(--mute);min-height:42px;border-bottom:1px solid var(--line);background:light-dark(#fafbfc,#1b1e24)}
+.tr2{min-height:48px;border-bottom:1px solid var(--line);font-size:14px}
+.tr2:hover{background:light-dark(#f7f8fb,#1d2027)}
+.tr2.gone{opacity:.5}
+.dt{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.nw{font-size:11px;font-weight:700;color:var(--hot);background:var(--hot-bg);border:1px solid light-dark(#f8c8c8,#5a3033);border-radius:4px;padding:1px 6px;white-space:nowrap;justify-self:start}
+.cat{font-size:12px;font-weight:600;border-radius:6px;padding:3px 9px;white-space:nowrap;justify-self:start}
+.co{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ti a{color:inherit;text-decoration:none;font-weight:500}.ti a:hover{color:var(--pri);text-decoration:underline}
+.ti small{display:block;color:var(--mute);font-size:12px;margin-top:1px}
+.ty{color:var(--mute);white-space:nowrap}
+.dd{font-weight:700;font-size:13px;text-align:right;white-space:nowrap}.dd.hot{color:var(--hot)}
+.empty{padding:48px 10px;text-align:center;color:var(--mute)}
+@media(max-width:760px){
+ .th{display:none}
+ .tr2{grid-template-columns:auto auto 1fr auto;grid-template-areas:"dt nw cat dd" "co co co co" "ti ti ti ti" "ty ty ty ty";gap:4px 8px;padding:12px 4px}
+ .dt{grid-area:dt}.nw{grid-area:nw}.cat{grid-area:cat}.dd{grid-area:dd}.co{grid-area:co;font-size:13px;color:var(--mute)}.ti{grid-area:ti;font-size:15px}.ty{grid-area:ty;font-size:12px}
+ .nw:empty{display:none}
+}
+</style>
+  <div class="tbl" role="table" aria-label="채용공고 목록">
+    <div class="th" role="row"><span role="columnheader">수집일</span><span role="columnheader"></span><span role="columnheader">직무</span><span role="columnheader">기업명</span><span role="columnheader">공고 제목</span><span role="columnheader">형태</span><span role="columnheader" style="text-align:right">마감</span></div>
+    <div id="rows" aria-live="polite"><div class="empty">데이터를 불러오는 중…</div></div>
+  </div>
+
+<style>
+.about{margin-top:40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.box{border:1px solid var(--line);border-radius:12px;padding:18px}
+.box h2{font-size:18px;margin:0 0 4px}
+.mini{font-size:13px;color:var(--mute);margin:0 0 10px}
+.chart{display:flex;align-items:flex-end;gap:5px;height:120px;border-bottom:1px solid var(--line);padding-top:18px}
+.col{flex:1 1 0;max-width:36px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.col i{width:100%;background:var(--pri);border-radius:3px 3px 0 0;min-height:2px;opacity:.85}
+.col b{font-size:11px;font-weight:600}
+.xl{display:flex;gap:5px;font-size:11px;color:var(--mute);margin-top:4px}.xl span{flex:1 1 0;max-width:36px;text-align:center;white-space:nowrap;overflow:hidden}
+.st{display:grid;gap:8px;margin:8px 0 12px;padding:0;list-style:none;counter-reset:s}
+.st li{display:grid;grid-template-columns:26px 1fr;gap:8px;font-size:14px;counter-increment:s}
+.st li::before{content:counter(s);width:26px;height:26px;border-radius:50%;background:var(--pri-bg);color:var(--pri);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.copy{width:100%;min-height:100px;margin-top:8px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink);display:none}
+@media(max-width:1000px){.about{grid-template-columns:1fr}}
+</style>
+  <section class="about" aria-label="수집 기록과 프로젝트 소개">
+    <div class="box">
+      <h2>일별 수집 기록</h2>
+      <p class="mini">매일 오전 7시대 자동 수집에서 새로 추가된 공고 수</p>
+      <div class="chart" id="chart" role="img" aria-label="일별 신규 공고 수"></div>
+      <div class="xl" id="xl"></div>
+      <div class="btns"><button class="rf" id="tsv" type="button">구글 시트용 복사</button><button class="rf" id="csv" type="button">CSV 다운로드</button></div>
+      <textarea class="copy" id="copy" readonly aria-label="복사할 표 데이터"></textarea>
+    </div>
+    <div class="box">
+      <h2>이 프로젝트에 대해</h2>
+      <p class="mini">공고가 여러 사이트에 흩어져 매일 같은 검색을 반복하던 일을, HR 직무 지원자 입장에서 자동화한 개인 프로젝트입니다.</p>
+      <ol class="st">
+        <li><span><b>매일 아침 자동 수집</b> · 예약된 AI 작업이 기준(HR 4개 직무, 서울·경기, 신입~3년)으로 공개 채용 사이트를 검색하고 마감일과 원문 링크를 확인합니다.</span></li>
+        <li><span><b>구글 스프레드시트에 기록</b> · 이미 있는 공고는 건너뛰고 새 공고만 한 줄씩 쌓습니다.</span></li>
+        <li><span><b>이 화면에 반영</b> · 이 사이트가 구글 시트를 바로 읽어 보여주고, 제목을 누르면 원본 공고로 이동합니다.</span></li>
+      </ol>
+      <p class="mini"><b>역할</b> · 문제 정의, 수집 기준·화면 요구사항 설계, 결과 검수: 박선영 / 검색·정리·화면 구현: Claude(AI) 활용</p>
+      <p class="mini">공고 정보는 각 원문 사이트 기준이며 조기 마감되거나 바뀔 수 있습니다. 웹 검색으로 찾은 공고라 모든 공고를 포함하지는 않습니다.</p>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CAT={"채용":["#7048e8","light-dark(#f1edff,#2d2547)","light-dark(#5b3cc4,#c3b3ff)"],"인사운영":["#1c7ed6","light-dark(#e7f3ff,#1d2f45)","light-dark(#1864ab,#a5d0ff)"],"조직문화·EX":["#2f9e44","light-dark(#e9f8ec,#1f3826)","light-dark(#2b8a3e,#9fe0ad)"],"교육·온보딩":["#e8590c","light-dark(#fff2e6,#41301f)","light-dark(#c2410c,#ffc29a)"]};
+const SIDE=[["","전체",[["all","전체","#3355e0"]]],["직무","직무 분류",Object.keys(CAT).map(k=>["cat:"+k,k,CAT[k][0]])],["형태","고용 형태",[["type:정규직","정규직","#495057"],["type:계약직","계약직","#868e96"],["type:인턴","인턴","#adb5bd"]]],["지역","지역",[["loc:서울","서울","#364fc7"],["loc:경기","경기","#0c8599"]]],["마감","마감",[["soon","7일 안에 마감","#e03e3e"],["closed","마감된 공고","#adb5bd"]]]];
+const PER=[["today","오늘업뎃만"],["all","전체"],["7","최근 1주"],["30","최근 1개월"],["custom","직접설정"]];
+const SRT=[["due","마감 임박순"],["new","최신 수집순"]];
+const WD="일월화수목금토";
+let D={jobs:[],runs:[]},side="all",per="all",srt="due";
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const pd=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const left=s=>{const d=pd(s);return d?Math.round((d-today())/864e5):null};
+const short=s=>{const d=pd(s);return d?`${String(d.getFullYear()).slice(2)}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`:""};
+const isOpen=j=>{const n=left(j.deadline);return n===null||n>=0};
+const sideMatch=(j,k)=>k==="all"?isOpen(j):k==="closed"?!isOpen(j):k==="soon"?(()=>{const n=left(j.deadline);return n!==null&&n>=0&&n<=7})():k.startsWith("cat:")?isOpen(j)&&j.category===k.slice(4):k.startsWith("type:")?isOpen(j)&&j.type===k.slice(5):k.startsWith("loc:")?isOpen(j)&&String(j.location||"").startsWith(k.slice(4)):true;
+$("#per").insertAdjacentHTML("beforeend",PER.map(p=>`<button type="button" class="pill" data-p="${p[0]}">${p[1]}</button>`).join(""));
+$("#srt").insertAdjacentHTML("beforeend",SRT.map(p=>`<button type="button" class="pill" data-s="${p[0]}">${p[1]}</button>`).join(""));
+function render(){
+  $("#side").innerHTML=SIDE.map(g=>(g[0]?`<div class="grp">${g[1]}</div>`:"")+g[2].map(i=>`<button type="button" class="it" data-k="${esc(i[0])}" aria-pressed="${side===i[0]}"><i class="d" style="background:${i[2]}"></i><span>${esc(i[1])}</span><b>${D.jobs.filter(j=>sideMatch(j,i[0])).length}</b></button>`).join("")).join("");
+  document.querySelectorAll("#per .pill").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===per));
+  document.querySelectorAll("#srt .pill").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===srt));
+  $("#dates").classList.toggle("on",per==="custom");
+  const T=ymd(today()),q=$("#q").value.trim().toLowerCase();
+  let from="",to="";
+  if(per==="today")from=to=T;else if(per==="7"||per==="30"){const d=today();d.setDate(d.getDate()-(+per-1));from=ymd(d)}else if(per==="custom"){from=$("#d1").value;to=$("#d2").value}
+  const key=j=>{const n=left(j.deadline);return n===null?5e4:n<0?9e4-n:n};
+  const l=D.jobs.filter(j=>sideMatch(j,side)&&(!from||(j.added||"")>=from)&&(!to||(j.added||"")<=to)&&(!q||(j.company+" "+j.title).toLowerCase().includes(q)))
+    .sort(srt==="new"?(a,b)=>(b.added||"").localeCompare(a.added||"")||key(a)-key(b):(a,b)=>key(a)-key(b));
+  $("#n").textContent=l.length;
+  $("#rows").innerHTML=l.length?l.map(j=>{const n=left(j.deadline),c=CAT[j.category]||["#888","light-dark(#f1f3f5,#2a2e37)","inherit"],u=/^https?:\/\//i.test(j.url||"")?j.url:"";
+    const dd=n===null?"상시":n<0?"마감":n===0?"오늘":"D-"+n;
+    return `<div class="tr2${n!==null&&n<0?" gone":""}" role="row">
+    <span class="dt" role="cell">${short(j.added)}</span>
+    <span class="nw" role="cell">${j.added===T?"오늘업뎃":""}</span>
+    <span class="cat" role="cell" style="background:${c[1]};color:${c[2]}">${esc(j.category)}</span>
+    <span class="co" role="cell">${esc(j.company)}</span>
+    <span class="ti" role="cell">${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>`:esc(j.title)}<small>${esc(j.location)} · ${esc(j.career)}${j.note?" · "+esc(j.note):""}</small></span>
+    <span class="ty" role="cell">${esc(j.type)}</span>
+    <span class="dd${n!==null&&n>=0&&n<=3?" hot":""}" role="cell" title="${j.deadline?"마감 "+esc(j.deadline):"상시채용"}">${dd}</span></div>`}).join("")
+    :`<div class="empty">${per==="today"?"오늘 새로 올라온 공고가 아직 없어요. 기간을 ‘전체’로 바꿔 보세요.":"조건에 맞는 공고가 없어요."}</div>`;
+  const R=D.runs.slice(-14),mx=Math.max(1,...R.map(r=>+r.added||0));
+  $("#chart").innerHTML=R.map(r=>`<div class="col" title="${esc(r.date)} 신규 ${+r.added||0}건"><b>${+r.added||0}</b><i style="height:${(+r.added||0)/mx*100}%"></i></div>`).join("");
+  $("#xl").innerHTML=R.map(r=>`<span>${esc(String(r.date).slice(5).replace("-","/"))}</span>`).join("");
+}
+$("#side").addEventListener("click",e=>{const b=e.target.closest(".it");if(b){side=b.dataset.k;render()}});
+$("#per").addEventListener("click",e=>{const b=e.target.closest(".pill");if(b){per=b.dataset.p;render()}});
+$("#srt").addEventListener("click",e=>{const b=e.target.closest(".pill");if(b){srt=b.dataset.s;render()}});
+["#q","#d1","#d2"].forEach(s=>$(s).addEventListener("input",render));
+const COLS=[["기업명","company"],["직무명","title"],["직무분류","category"],["고용형태","type"],["근무지","location"],["경력","career"],["마감일","deadline"],["공고링크","url"],["출처","source"],["수집일","added"],["비고","note"]];
+const tsv=()=>[COLS.map(c=>c[0]).join("\t"),...D.jobs.map(j=>COLS.map(c=>String(j[c[1]]||"").replace(/[\t\r\n]+/g," ")).join("\t"))].join("\n");
+const csv=()=>"﻿"+[COLS.map(c=>c[0]),...D.jobs.map(j=>COLS.map(c=>j[c[1]]||""))].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+const show=t=>{const c=$("#copy");c.style.display="block";c.value=t;c.focus();c.select()};
+$("#tsv").onclick=async()=>{const t=tsv();try{await navigator.clipboard.writeText(t);$("#tsv").textContent="복사됨 · 시트 A1에 붙여넣기"}catch(e){show(t)}};
+$("#csv").onclick=async()=>{const t=csv();let dl=null;try{dl=window.claude?.use?await Promise.race([claude.use("downloads"),new Promise(r=>setTimeout(()=>r(null),3000))]):null}catch(e){}
+  const fn=`HR_채용공고_${ymd(today())}.csv`;
+  if(dl){try{await dl.save({filename:fn,data:t});return}catch(e){if(e&&e.code==="declined")return}}
+  if(!window.claude){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download=fn;document.body.appendChild(a);a.click();a.remove();return}catch(e){}}
+  show(t.slice(1))};
+let first=true;
+const SHEET="1Tf1HXFL3HOslionRHcYO3lvXqZCpRZm-j2TZ91FLo4A";
+const gviz=t=>`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(t)}&t=${Date.now()}`;
+function parseCSV(s){const rows=[];let r=[],f="",q=false;s=s.replace(/^﻿/,"");
+  for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===","){r.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&s[i+1]==="\n")i++;r.push(f);rows.push(r);r=[];f=""}else f+=c}
+  if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>String(v).trim()))}
+const normD=v=>{const m=String(v||"").match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:""};
+const objs=(txt,map)=>{const R=parseCSV(txt);if(!R.length)return[];const h=R[0].map(x=>x.trim());return R.slice(1).map(r=>{const o={};for(const k in map){const i=h.indexOf(map[k]);o[k]=i<0?"":String(r[i]??"").trim()}return o})};
+const getText=u=>fetch(u,{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.text()});
+function load(){
+  $("#rf").disabled=true;$("#rf").textContent="↻ 불러오는 중";
+  Promise.all([getText(gviz("공고")),getText(gviz("수집기록")).catch(()=>"")]).then(([a,b])=>{
+    if(/^\s*</.test(a))throw 0;
+    const jobs=objs(a,{id:"ID",company:"기업명",title:"직무명",category:"직무분류",type:"고용형태",location:"근무지",career:"경력",deadline:"마감일",url:"공고링크",source:"출처",added:"수집일",note:"비고"})
+      .filter(j=>j.company&&j.title).map(j=>({...j,deadline:normD(j.deadline),added:normD(j.added)}));
+    const runs=(/^\s*</.test(b)?[]:objs(b,{date:"실행일",found:"검토한 공고 수",added:"신규 추가",note:"비고"})).map(r=>({...r,date:normD(r.date)})).filter(r=>r.date);
+    D={jobs,runs};
+    const L=[...runs.map(r=>r.date),...jobs.map(j=>j.added)].filter(Boolean).sort().pop();const u=pd(L);
+    $("#upd").innerHTML='<i aria-hidden="true"></i>'+(u?`${u.getMonth()+1}/${u.getDate()}(${WD[u.getDay()]}) 업데이트`:"업데이트 기록 없음");
+    if(first){first=false;const T=ymd(today());per=D.jobs.some(j=>j.added===T)?"today":"all"}
+    render()}).catch(()=>{$("#rows").innerHTML='<div class="empty">구글 시트에서 공고를 불러오지 못했어요. 시트가 ‘링크가 있는 모든 사용자’에게 공개되어 있는지 확인한 뒤 ‘새로고침’을 눌러 주세요.</div>'})
+    .finally(()=>{$("#rf").disabled=false;$("#rf").textContent="↻ 새로고침"});
+}
+$("#rf").onclick=load;
+render();load();
+}
+</script>
+</body>
+</html>
