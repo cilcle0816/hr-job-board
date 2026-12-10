@@ -127,6 +127,7 @@ button{cursor:pointer}
   <div class="tr">
     <span class="upd" id="upd">불러오는 중…</span>
     <button class="btn" id="rf" type="button">↻ 새로고침</button>
+    <button class="btn" id="addBtn" type="button" hidden>＋ 공고 추가</button>
     <button class="btn pri" id="pfBtn" type="button">👤 내 정보</button>
   </div>
 </div></header>
@@ -167,11 +168,23 @@ button{cursor:pointer}
     <div class="pf"><button class="btn" type="button" id="pfReset">초기화</button><button class="btn" type="button" id="pfClose">취소</button><button class="btn pri" type="submit">저장</button></div>
   </form>
 </div>
+<div class="ov" id="ov2" role="dialog" aria-modal="true" aria-labelledby="adT">
+  <form class="panel" id="addF">
+    <h2 id="adT">공고 추가</h2>
+    <p class="d">링크를 넣으면 구글 시트 「직접추가」 탭에 바로 저장되고, 1시간 안에 기업명·마감일 등이 자동으로 채워져요.</p>
+    <div class="fld"><label><b>공고 링크</b><input type="text" id="adUrl" inputmode="url" placeholder="https://..." autocomplete="off"></label></div>
+    <div class="fld"><label><b>메모 (선택)</b><input type="text" id="adMemo" maxlength="200" placeholder="예: 친구 추천, 꼭 지원"></label></div>
+    <div class="fld" id="adKeyF"><label><b>등록 비밀번호</b><input type="password" id="adKey" autocomplete="off" placeholder="Apps Script에 정한 비밀번호"></label><small>처음 한 번만 입력하면 이 브라우저에 기억돼요. 비밀번호를 모르는 방문자는 등록할 수 없어요.</small></div>
+    <p class="d" id="adMsg" role="status" style="margin:0;min-height:20px"></p>
+    <div class="pf"><button class="btn" type="button" id="adClose">닫기</button><button class="btn pri" type="submit" id="adGo">등록</button></div>
+  </form>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 {
 const SHEET="1Tf1HXFL3HOslionRHcYO3lvXqZCpRZm-j2TZ91FLo4A";
+const ADD_API=""; /* Apps Script 웹 앱 주소 */
 const CATS=["채용","인사운영","조직문화·EX","교육·온보딩"],TYPES=["정규직","계약직","인턴"],REGIONS=["서울","경기"];
 const W={cat:35,career:25,type:15,region:15,kw:10};
 const WD="일월화수목금토";
@@ -314,6 +327,24 @@ function load(){
     .finally(()=>{$("#rf").disabled=false;$("#rf").textContent="↻ 새로고침"});
 }
 $("#rf").onclick=load;
+/* 공고 추가 */
+if(ADD_API)$("#addBtn").hidden=false;
+const openAdd=()=>{$("#adMsg").textContent="";$("#adUrl").value="";$("#adMemo").value="";$("#adKeyF").hidden=!!store.get("hr.key","");$("#ov2").classList.add("on");setTimeout(()=>$("#adUrl").focus(),30)};
+const closeAdd=()=>$("#ov2").classList.remove("on");
+$("#addBtn").onclick=openAdd;$("#adClose").onclick=closeAdd;
+$("#ov2").addEventListener("click",e=>{if(e.target.id==="ov2")closeAdd()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAdd()});
+$("#addF").addEventListener("submit",async e=>{e.preventDefault();
+  const url=$("#adUrl").value.trim(),memo=$("#adMemo").value.trim(),key=store.get("hr.key","")||$("#adKey").value.trim(),m=$("#adMsg");
+  if(!/^https?:\/\/\S+$/i.test(url)){m.textContent="https:// 로 시작하는 공고 주소를 붙여넣어 주세요.";return}
+  if(JOBS.some(j=>j.url===url)){m.textContent="이미 목록에 있는 공고예요.";return}
+  if(!key){m.textContent="등록 비밀번호를 입력해 주세요.";return}
+  $("#adGo").disabled=true;m.textContent="저장하는 중…";
+  try{const r=await fetch(ADD_API+"?"+new URLSearchParams({key,url,memo}));const d=await r.json();
+    if(d.ok){store.set("hr.key",key);closeAdd();toast("시트에 저장했어요. 1시간 안에 정보가 채워져요");load()}
+    else{if(/비밀번호/.test(d.error||""))store.set("hr.key","");$("#adKeyF").hidden=false;m.textContent=d.error||"저장하지 못했어요."}}
+  catch(err){m.textContent="연결에 실패했어요. 잠시 후 다시 시도해 주세요."}
+  finally{$("#adGo").disabled=false}});
 load();
 }
 </script>
