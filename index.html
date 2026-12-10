@@ -26,6 +26,7 @@ button{cursor:pointer}
 .tr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .upd{font-size:13px;color:var(--mute);white-space:nowrap}
 .btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn[hidden]{display:none}
 .btn:hover{border-color:var(--pri);color:var(--pri)}
 .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
 .btn.pri:hover{filter:brightness(1.07);color:#fff}
@@ -58,6 +59,7 @@ button{cursor:pointer}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:14px;overflow-x:auto}
 .tab{flex:none;border:0;background:none;padding:12px 14px;font-size:15px;font-weight:600;color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap;min-height:46px}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+@media(max-width:720px){.tabs{flex-wrap:wrap;overflow:visible;border-bottom:0;gap:6px}.tab{border:1px solid var(--line);border-radius:18px;padding:6px 12px;min-height:38px;font-size:14px;background:var(--card)}.tab[aria-selected=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.tab[aria-selected=true] em{background:rgba(255,255,255,.2);color:inherit}}
 .tab em{font-style:normal;font-size:12px;background:var(--line);border-radius:10px;padding:1px 7px;margin-left:4px;color:var(--sub)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
 .tools input{flex:1 1 220px;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
@@ -238,7 +240,7 @@ const getText=u=>fetch(u,{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.
 const isMine=j=>j.source==="직접 찾음";
 const isOpen=j=>{const n=left(j.deadline);return n===null||n>=0};
 const isSoon=j=>{const n=left(j.deadline);return n!==null&&n>=0&&n<=7};
-const TABS=[["all","모집 중"],["star","★ 저장한 공고"],["soon","마감 임박"],["fit","나와 잘 맞는 공고"],["mine","📌 내가 찾은 공고"],["archive","전체 기록 (마감 포함)"],["closed","마감된 공고"]];
+const TABS=[["all","모집 중"],["mine","📌 내가 찾은 공고"],["star","★ 저장한 공고"],["soon","마감 임박"],["fit","나와 잘 맞는 공고"],["archive","전체 기록 (마감 포함)"],["closed","마감된 공고"]];
 const inTab=(j,t)=>t==="all"?isOpen(j):t==="star"?stars.has(j.id):t==="soon"?isSoon(j):t==="fit"?isOpen(j)&&(fit(j)?.v??0)>=70:t==="archive"?true:t==="mine"?isMine(j):!isOpen(j);
 function render(){
   const T=ymd(today()),open=JOBS.filter(isOpen),fits=hasP()?open.filter(j=>fit(j).v>=70).length:null;
