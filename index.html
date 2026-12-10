@@ -43,7 +43,13 @@ button{cursor:pointer}
 @media(max-width:720px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* 프로필 배너 */
-.nudge[hidden]{display:none}
+.nudge[hidden],.pend[hidden]{display:none}
+.pend{background:var(--card);border:1px dashed var(--pri);border-radius:14px;padding:12px 16px;margin:10px 0}
+.pend b{font-size:14px}.pend p{margin:2px 0 8px;font-size:13px;color:var(--sub)}
+.pend ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.pend li{font-size:13px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pend a{color:var(--pri);overflow-wrap:anywhere}
+.mine{font-size:11px;font-weight:800;color:#fff;background:var(--pri);border-radius:4px;padding:1px 6px}
 .nudge{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pri2);border-radius:14px;padding:12px 16px;margin:10px 0;flex-wrap:wrap}
 .nudge p{margin:0;font-size:14px}
 .nudge b{color:var(--pri)}
@@ -136,6 +142,7 @@ button{cursor:pointer}
     <button class="btn pri" type="button" data-open-pf>지금 입력하기</button>
   </div>
 
+  <div class="pend" id="pend" hidden></div>
   <div class="tabs" role="tablist" id="tabs"></div>
   <div class="tools">
     <label class="sr" for="q">검색</label><input type="search" id="q" placeholder="기업명·공고 제목 검색">
@@ -215,10 +222,11 @@ const objs=(txt,map)=>{const R=parseCSV(txt);if(!R.length)return[];const h=R[0].
 const getText=u=>fetch(u,{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.text()});
 
 /* 화면 */
+const isMine=j=>j.source==="직접 찾음";
 const isOpen=j=>{const n=left(j.deadline);return n===null||n>=0};
 const isSoon=j=>{const n=left(j.deadline);return n!==null&&n>=0&&n<=7};
-const TABS=[["all","모집 중"],["star","★ 저장한 공고"],["soon","마감 임박"],["fit","나와 잘 맞는 공고"],["archive","전체 기록 (마감 포함)"],["closed","마감된 공고"]];
-const inTab=(j,t)=>t==="all"?isOpen(j):t==="star"?stars.has(j.id):t==="soon"?isSoon(j):t==="fit"?isOpen(j)&&(fit(j)?.v??0)>=70:t==="archive"?true:!isOpen(j);
+const TABS=[["all","모집 중"],["star","★ 저장한 공고"],["soon","마감 임박"],["fit","나와 잘 맞는 공고"],["mine","📌 내가 찾은 공고"],["archive","전체 기록 (마감 포함)"],["closed","마감된 공고"]];
+const inTab=(j,t)=>t==="all"?isOpen(j):t==="star"?stars.has(j.id):t==="soon"?isSoon(j):t==="fit"?isOpen(j)&&(fit(j)?.v??0)>=70:t==="archive"?true:t==="mine"?isMine(j):!isOpen(j);
 function render(){
   const T=ymd(today()),open=JOBS.filter(isOpen),fits=hasP()?open.filter(j=>fit(j).v>=70).length:null;
   $("#hi").textContent=hasP()?`오늘 나와 잘 맞는 공고가 ${fits}개 있어요`:"서울·경기 HR 공고를 매일 아침 모아 드려요";
@@ -236,6 +244,7 @@ function render(){
   $("#grid").innerHTML=L.length?L.map(({j,f})=>card(j,f,T)).join(""):empty();
 }
 function empty(){
+  if(tab==="mine")return`<div class="empty"><b>아직 직접 추가한 공고가 없어요</b>구글 시트 「직접추가」 탭 A열에 공고 링크를 붙여넣으면 1시간 안에 여기에 정리돼요.</div>`;
   if(tab==="star")return`<div class="empty"><b>아직 저장한 공고가 없어요</b>관심 있는 공고 카드의 ☆ 버튼을 누르면 여기에 모여요.</div>`;
   if(tab==="fit"&&!hasP())return`<div class="empty"><b>내 정보를 먼저 입력해 주세요</b><button class="btn pri" type="button" data-open-pf style="margin-top:12px">내 정보 입력</button></div>`;
   return`<div class="empty"><b>조건에 맞는 공고가 없어요</b>검색어나 직무 필터를 바꿔 보세요.</div>`;
@@ -248,7 +257,7 @@ function card(j,f,T){
   const fitHtml=f?`<div class="fit"><div class="ring" style="--v:${f.v};--c:${fitColor(f.v)}"><span>${f.v}%</span></div><div><div class="fitlab">내 조건과의 적합도</div><div class="why">${f.r.map(x=>`<i class="${x[0]}">${x[0]==="y"?"✓ ":x[0]==="m"?"△ ":""}${esc(x[1])}</i>`).join("")}</div></div></div>`
     :`<p class="nofit">적합도: <button type="button" class="tag" data-open-pf style="border:0;cursor:pointer">내 정보 입력하고 보기 →</button></p>`;
   return`<article class="card${n!==null&&n<0?" gone":""}${ddCls==="hot"?" urg":""}">
-  <div class="hd"><div class="t"><div class="co">${esc(j.company)}${j.added===T?'<span class="new">NEW</span>':""}</div><h3>${esc(j.title)}</h3></div>
+  <div class="hd"><div class="t"><div class="co">${esc(j.company)}${isMine(j)?'<span class="mine">내가 찾은 공고</span>':""}${j.added===T?'<span class="new">NEW</span>':""}</div><h3>${esc(j.title)}</h3></div>
   <button type="button" class="starb" data-star="${esc(j.id)}" aria-pressed="${st}" aria-label="${st?"저장 취소":"관심 공고로 저장"}">${st?"★":"☆"}</button></div>
   <div class="tags"><span class="tag">${esc(j.category)}</span><span class="tag">${esc(j.type)}</span><span class="tag">${esc(j.location)}</span><span class="tag">${esc(j.career)}</span></div>
   <div class="meta"><span class="dd ${ddCls}">${dd}</span><span class="when">${when}</span></div>
@@ -288,7 +297,10 @@ $("#pfBtn").onclick=openPf;
 /* 불러오기 */
 function load(){
   $("#rf").disabled=true;$("#rf").textContent="↻ 불러오는 중";
-  Promise.all([getText(gviz("공고")),getText(gviz("수집기록")).catch(()=>"")]).then(([a,b])=>{
+  Promise.all([getText(gviz("공고")),getText(gviz("수집기록")).catch(()=>""),getText(gviz("직접추가")).catch(()=>"")]).then(([a,b,c])=>{
+    const P2=/^\s*</.test(c)?[]:objs(c,{url:"공고 링크",memo:"메모 (선택)",st:"처리 상태 (자동)"}).filter(x=>/^https?:\/\//i.test(x.url)&&!x.st);
+    $("#pend").hidden=!P2.length;
+    $("#pend").innerHTML=P2.length?`<b>📥 직접 추가한 공고 ${P2.length}건이 정리를 기다리고 있어요</b><p>1시간 안에 기업명·마감일 등이 채워져 목록에 들어가요. 그 전에도 링크는 바로 열 수 있어요.</p><ul>${P2.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url.length>70?x.url.slice(0,70)+"…":x.url)}</a>${x.memo?`<span>— ${esc(x.memo)}</span>`:""}</li>`).join("")}</ul>`:"";
     if(/^\s*</.test(a))throw 0;
     JOBS=objs(a,{id:"ID",company:"기업명",title:"직무명",category:"직무분류",type:"고용형태",location:"근무지",career:"경력",deadline:"마감일",url:"공고링크",source:"출처",added:"수집일",note:"비고",posted:"게시일"})
       .filter(j=>j.company&&j.title).map(j=>({...j,id:j.id||j.company+"|"+j.title,deadline:normD(j.deadline),added:normD(j.added),posted:normD(j.posted)}));
